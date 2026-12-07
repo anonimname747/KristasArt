@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Управление картинами · KRISTAS ART</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="admin.css">
+  <script defer src="../collection.js"></script>
+  <script defer src="admin.js"></script>
+</head>
+<body>
+  <header class="admin-bar"><div class="shell">
+    <a class="brand" href="../"><span class="mark" aria-hidden="true"><i></i><i></i></span> KRISTAS ART</a>
+    <a href="../" class="text-link">Открыть галерею</a>
+  </div></header>
+  <main class="shell admin">
+    <h1>Управление картинами</h1>
+    <form id="login">
+      <label>Ключ доступа<input name="key" type="password" required autocomplete="current-password"></label>
+      <button class="button dark">Войти</button>
+    </form>
+    <p id="feedback" role="status"></p>
+    <section id="workspace" hidden>
+      <div class="admin-section"><h2>Добавить картину</h2><button class="button" type="button" id="logout">Выйти</button></div>
+      <form id="add">
+        <label>Название<input name="name" required maxlength="120"></label>
+        <div class="admin-fields">
+          <label>Описание на английском<textarea name="description_en" rows="3" maxlength="1200"></textarea></label>
+          <label>Описание на русском<textarea name="description_ru" rows="3" maxlength="1200"></textarea></label>
+          <label>Изображение картины<input name="art" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+          <label>Картина в интерьере (необязательно)<input name="room" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        </div>
+        <p class="fine-print" id="formats">JPEG, PNG или WebP. До 1,5 МБ на файл.</p>
+        <button class="button dark">Добавить в галерею</button>
+      </form>
+      <section class="admin-list" aria-labelledby="gallery-heading">
+        <h2 id="gallery-heading">Опубликованные картины</h2><ul id="works"></ul>
+      </section>
+    </section>
+  </main>
+  <dialog id="delete-dialog" aria-labelledby="delete-title">
+    <form method="dialog">
+      <h2 id="delete-title">Удалить картину из галереи?</h2>
+      <p id="delete-name"></p>
+      <div class="panel-actions">
+        <button class="button" value="cancel" autofocus>Отмена</button>
+        <button class="button dark" value="remove">Удалить</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
