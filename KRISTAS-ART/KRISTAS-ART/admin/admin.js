@@ -3,6 +3,9 @@ const login = $('#login');
 const add = $('#add');
 const confirmation = $('#delete-dialog');
 const endpoint = new URL('../api/admin/catalog', location.href);
+const bookletEndpoint = new URL('../api/admin/booklet', location.href);
+const bookletForm = $('#booklet-form');
+const bookletConfirm = $('#booklet-confirm');
 const original = works.map((work, i) => ({...work, id: 'original-' + (i + 1)}));
 let token = '';
 let selected = null;
@@ -10,14 +13,34 @@ let addId = '';
 let busy = false;
 
 function feedback(text) { $('#feedback').textContent = text; }
-async function request(method, {id, body} = {}) {
-  const url = id ? new URL(endpoint.href + '/' + encodeURIComponent(id)) : endpoint;
-  const response = await fetch(url, {method, body, headers: {Authorization: 'Bearer ' + token}, cache: 'no-store'});
+async function request(method, {id, body, endpointUrl = endpoint, headers = {}} = {}) {
+  const url = id ? new URL(endpointUrl.href + '/' + encodeURIComponent(id)) : endpointUrl;
+  const response = await fetch(url, {method, body, headers: {...headers, Authorization: 'Bearer ' + token}, cache: 'no-store'});
   const data = await response.json().catch(() => null);
   if (!response.ok || !data) {
     throw new Error(data?.error || 'Сервис управления недоступен. Проверьте публикацию.');
   }
   return data;
+}
+function renderBooklet({state, name, configured}) {
+  const available = state !== 'missing';
+  $('#booklet-open').hidden = !available;
+  $('#booklet-remove').hidden = !configured || !available;
+  bookletForm.hidden = !configured;
+  $('#booklet-submit').textContent = available ? 'Заменить PDF' : 'Загрузить PDF';
+  $('#booklet-status').textContent = configured
+    ? (available ? 'На сайте открыт файл ' + name : 'Буклет удалён с сайта.')
+    : 'Для загрузки и удаления подключите хранилище BOOKLET_FILES в Cloudflare.';
+}
+
+async function getBooklet() {
+  try { renderBooklet(await request('GET', {endpointUrl: bookletEndpoint})); }
+  catch (error) {
+    bookletForm.hidden = true;
+    $('#booklet-open').hidden = true;
+    $('#booklet-remove').hidden = true;
+    $('#booklet-status').textContent = error.message;
+  }
 }
 
 function render(catalog) {
@@ -75,6 +98,7 @@ login.onsubmit = event => {
     login.hidden = true;
     $('#workspace').hidden = false;
     add.elements.name.focus();
+    await getBooklet();
   });
 };
 add.oninput = () => { addId = ''; };
@@ -99,11 +123,36 @@ confirmation.addEventListener('close', () => {
     catch { feedback('Картина удалена. Обновите страницу, чтобы увидеть новый список.'); }
   });
 });
+bookletForm.onsubmit = event => {
+  event.preventDefault();
+  run(async () => {
+    const file = bookletForm.elements.pdf.files[0];
+    if (!file || file.size > 32 * 1024 * 1024) throw new Error('Выберите PDF размером до 32 МиБ.');
+    renderBooklet(await request('PUT', {
+      endpointUrl: bookletEndpoint, body: file,
+      headers: {'Content-Type': 'application/pdf', 'X-Booklet-Name': encodeURIComponent(file.name.slice(0, 160).toWellFormed())}
+    }));
+    bookletForm.reset();
+    feedback('Буклет опубликован.');
+  });
+};
+$('#booklet-remove').onclick = () => {
+  bookletConfirm.returnValue = 'cancel';
+  bookletConfirm.showModal();
+};
+bookletConfirm.addEventListener('close', () => {
+  if (bookletConfirm.returnValue !== 'remove') return;
+  run(async () => {
+    renderBooklet(await request('DELETE', {endpointUrl: bookletEndpoint}));
+    feedback('Буклет удалён.');
+  });
+});
 $('#logout').onclick = () => {
   token = '';
   selected = null;
   addId = '';
   add.reset();
+  bookletForm.reset();
   $('#works').replaceChildren();
   $('#workspace').hidden = true;
   login.hidden = false;

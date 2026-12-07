@@ -38,12 +38,35 @@
       <section class="admin-list" aria-labelledby="gallery-heading">
         <h2 id="gallery-heading">Опубликованные картины</h2><ul id="works"></ul>
       </section>
+      <section class="admin-list" aria-labelledby="booklet-heading">
+        <h2 id="booklet-heading">Буклет</h2>
+        <p id="booklet-status" role="status">Загружаем данные буклета…</p>
+        <div class="panel-actions">
+          <a class="button" id="booklet-open" href="../api/booklet" target="_blank" rel="noopener" hidden>Открыть PDF</a>
+          <button class="button" id="booklet-remove" type="button" hidden>Удалить буклет</button>
+        </div>
+        <form id="booklet-form" hidden>
+          <label>PDF для кнопки Booklet<input name="pdf" type="file" accept=".pdf,application/pdf" aria-describedby="booklet-limit" required></label>
+          <p class="fine-print" id="booklet-limit">До 32 МиБ.</p>
+          <button class="button dark" id="booklet-submit">Загрузить PDF</button>
+        </form>
+      </section>
     </section>
   </main>
   <dialog id="delete-dialog" aria-labelledby="delete-title">
     <form method="dialog">
       <h2 id="delete-title">Удалить картину из галереи?</h2>
       <p id="delete-name"></p>
+      <div class="panel-actions">
+        <button class="button" value="cancel" autofocus>Отмена</button>
+        <button class="button dark" value="remove">Удалить</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="booklet-confirm" aria-labelledby="booklet-confirm-title">
+    <form method="dialog">
+      <h2 id="booklet-confirm-title">Удалить буклет?</h2>
+      <p>Кнопка Booklet исчезнет с сайта до загрузки нового PDF.</p>
       <div class="panel-actions">
         <button class="button" value="cancel" autofocus>Отмена</button>
         <button class="button dark" value="remove">Удалить</button>

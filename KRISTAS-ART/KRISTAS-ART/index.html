@@ -20,10 +20,12 @@
 <a href="#collection" data-en="Collection" data-ru="Коллекция">Collection</a>
 <a href="#commission" data-en="Commissions" data-ru="На заказ">Commissions</a>
 <a href="#artist" data-en="Artist" data-ru="Об авторе">Artist</a>
+<a class="booklet-mobile" href="assets/Diptych_Booklet.pdf" target="_blank" rel="noopener" hidden>Booklet</a>
 </nav>
 <div class="tools">
 <div class="languages"><button type="button" lang="en" data-lang="en" aria-pressed="true">EN</button><span aria-hidden="true">/</span><button type="button" lang="ru" data-lang="ru" aria-pressed="false">RU</button></div>
 <button class="icon-button saved-button" type="button" id="favorites"><span data-icon="heart"></span><span id="count" hidden>0</span></button>
+<a class="booklet-desktop" href="assets/Diptych_Booklet.pdf" target="_blank" rel="noopener" hidden>Booklet</a>
 <button class="icon-button menu-button" type="button" id="menu" aria-expanded="false" aria-controls="nav"><span data-icon="menu"></span></button>
 </div>
 </div>
@@ -82,9 +84,13 @@
 </main>
 <footer class="footer" id="contact"><div class="shell footer-inner">
 <a class="brand" href="#top"><span class="mark" aria-hidden="true"><i></i><i></i></span> KRISTAS ART</a>
-<a class="text-link" href="https://www.instagram.com/art.kristas/" target="_blank" rel="noopener">Instagram · @art.kristas <span data-icon="arrow-up-right"></span></a></div></footer>
+<div class="footer-links">
+<a class="text-link" href="https://www.instagram.com/art.kristas/" target="_blank" rel="noopener">Instagram · @art.kristas <span data-icon="arrow-up-right"></span></a>
+<a class="text-link" id="contact-telegram" href="https://t.me/KrisSulima" target="_blank" rel="noopener">Telegram <span data-icon="arrow-up-right"></span></a>
+<a class="text-link" id="contact-viber" href="viber://chat?number=%2B380976074300">Viber <span data-icon="arrow-up-right"></span></a>
+</div></div></footer>
 <button class="floating" type="button" id="contact-button"><span data-icon="message-circle"></span><span data-en="Contact" data-ru="Связаться"></span></button>
-<dialog id="panel" aria-labelledby="panel-title"><div class="panel-top"><h2 id="panel-title"></h2><button class="icon-button" id="close" type="button"><span data-icon="x"></span></button></div><div id="panel-content"></div></dialog>
+<dialog id="panel" aria-labelledby="panel-title"><div class="panel-scroll-indicator" aria-hidden="true" hidden><span></span></div><div class="panel-top"><h2 id="panel-title"></h2><button class="icon-button" id="close" type="button"><span data-icon="x"></span></button></div><div id="panel-content"></div></dialog>
 <div id="status" role="status" class="sr-only"></div>
 </body>
 </html>

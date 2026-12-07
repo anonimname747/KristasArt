@@ -5,6 +5,8 @@ function startGallery(works, unavailable = false) {
   const escapeHtml = text => String(text).replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
   const instagram = 'https://www.instagram.com/art.kristas/';
   const direct = 'https://ig.me/m/art.kristas';
+  const telegram = $('#contact-telegram').getAttribute('href');
+  const viber = $('#contact-viber').getAttribute('href');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const read = (key, fallback) => {
     try { return JSON.parse(localStorage.getItem('kristas-' + key)) ?? fallback; }
@@ -85,12 +87,23 @@ function startGallery(works, unavailable = false) {
   reduced.addEventListener('change', () => { if (reduced.matches) paused = true; slideControls(); schedule(); });
 
   const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+  const cardViews = works.map(work => ({
+    frames: [...work.rooms.map(room => ({id: room[3], alt: room[0]})), {id: work.image, alt: work.name}],
+    index: 0,
+    lastRoom: 0
+  }));
+  const frameCount = (index, total) => [index + 1, total].map(value => String(value).padStart(2, '0')).join('/');
   $('#grid').innerHTML = works.map((work, index) => {
-    const room = work.rooms[0];
-    return '<article class="card"><div class="card-media"><img class="art" loading="lazy" src="' + image(work.image) + '" alt="' + escapeHtml(work.name) +
-      '">' + (room ? '<img class="room" aria-hidden="true" loading="lazy" src="' + image(room[3]) + '" alt="">' : '') + '<div class="card-actions">' +
-      (room ? '<button class="icon-button room-button" type="button" data-room="' + index + '" aria-pressed="false">' + asset('armchair') + '</button>' : '') +
-      '<button class="icon-button heart" type="button" data-favorite="' + index + '">' + asset('heart') + '</button></div></div>' +
+    const {frames} = cardViews[index];
+    const hasRooms = frames.length > 1;
+    return '<article class="card"><div class="card-media" data-card="' + index + '">' +
+      '<img class="card-frame ' + (hasRooms ? 'in-room' : 'on-its-own') + '" loading="lazy" src="' + image(frames[0].id) + '" alt="' + escapeHtml(frames[0].alt) + '">' +
+      (hasRooms ? '<button class="card-arrow card-prev" type="button" data-step="-1">' + asset('arrow-left') + '</button>' +
+        '<button class="card-arrow card-next" type="button" data-step="1">' + asset('arrow-right') + '</button>' : '') +
+      '<div class="card-actions">' +
+      (hasRooms ? '<button class="icon-button room-button" type="button" data-room="' + index + '" aria-pressed="true">' + asset('armchair') + '</button>' : '') +
+      '<button class="icon-button heart" type="button" data-favorite="' + index + '">' + asset('heart') + '</button></div>' +
+      '<span class="card-count" aria-live="polite"' + (hasRooms ? '' : ' hidden') + '>' + frameCount(0, frames.length) + '</span></div>' +
       '<div class="card-meta"><div class="label diptych-label"></div><h3><button class="card-title" type="button" data-work="' + index + '">' +
       escapeHtml(work.name) + ' ' + asset('arrow-up-right') + '</button></h3><p class="card-intro"></p></div></article>';
   }).join('');
@@ -108,8 +121,19 @@ function startGallery(works, unavailable = false) {
     $('#count').hidden = favoriteIds.size === 0;
     label('#favorites', 'Favorites (' + favoriteIds.size + ')', 'Избранное (' + favoriteIds.size + ')');
   }
-  function setRoomView(media, showInterior) {
-    media.classList.toggle('interior', showInterior);
+  function showCardFrame(media, index) {
+    const view = cardViews[Number(media.dataset.card)];
+    view.index = (index + view.frames.length) % view.frames.length;
+    const showInterior = view.index < view.frames.length - 1;
+    if (showInterior) view.lastRoom = view.index;
+    const frame = view.frames[view.index];
+    const img = media.querySelector('.card-frame');
+    const src = image(frame.id);
+    if (img.getAttribute('src') !== src) img.src = src;
+    img.alt = frame.alt;
+    img.classList.toggle('in-room', showInterior);
+    img.classList.toggle('on-its-own', !showInterior);
+    media.querySelector('.card-count').textContent = frameCount(view.index, view.frames.length);
     const button = media.querySelector('.room-button');
     if (!button) return;
     const caption = showInterior
@@ -135,7 +159,9 @@ function startGallery(works, unavailable = false) {
       card.querySelector('.diptych-label').textContent = t('Diptych ', 'Диптих ') + (numerals[index] ?? (index + 1));
       card.querySelector('.card-intro').textContent = t(...work.intro);
       const media = card.querySelector('.card-media');
-      setRoomView(media, media.classList.contains('interior'));
+      showCardFrame(media, cardViews[index].index);
+      media.querySelector('.card-prev')?.setAttribute('aria-label', t('Previous image', 'Предыдущее изображение'));
+      media.querySelector('.card-next')?.setAttribute('aria-label', t('Next image', 'Следующее изображение'));
     });
     document.title = 'KRISTAS ART — ' + $('#hero-title').textContent;
     $('meta[name=description]').content = t('Original art by Kristina Sulima. Explore the collection and commission a painting.', 'Авторские картины Кристины Сулимы. Коллекция и картины на заказ.');
@@ -194,7 +220,28 @@ function startGallery(works, unavailable = false) {
     if (!dialog.open) { opener = document.activeElement; dialog.showModal(); }
     dialog.scrollTop = 0;
     $('#close').focus();
+    requestAnimationFrame(updatePanelScroll);
   }
+
+  const scrollIndicator = $('.panel-scroll-indicator');
+  const mobilePanel = matchMedia('(max-width: 720px)');
+  function updatePanelScroll() {
+    const remaining = dialog.scrollHeight - dialog.clientHeight;
+    const showIndicator = dialog.open && mobilePanel.matches && (mode === 'work' || mode === 'image') && remaining > 2;
+    scrollIndicator.hidden = !showIndicator;
+    if (!showIndicator) return;
+    const track = dialog.clientHeight - 36;
+    const length = Math.max(24, track * dialog.clientHeight / dialog.scrollHeight);
+    const thumb = scrollIndicator.firstElementChild;
+    thumb.style.height = length + 'px';
+    const progress = Math.max(0, Math.min(1, dialog.scrollTop / remaining));
+    thumb.style.transform = 'translateY(' + progress * (track - length) + 'px)';
+  }
+  dialog.addEventListener('scroll', updatePanelScroll, {passive: true});
+  const panelObserver = new ResizeObserver(updatePanelScroll);
+  panelObserver.observe(dialog);
+  panelObserver.observe($('#panel-content'));
+  mobilePanel.addEventListener('change', updatePanelScroll);
   function renderFavorites() {
     const items = [...favoriteIds].map(index =>
       '<div class="favorite-row"><button type="button" class="card-title" data-work="' + index + '">' + escapeHtml(works[index].name) + '</button>' +
@@ -227,10 +274,12 @@ function startGallery(works, unavailable = false) {
       : t('Hi Kristina! I’d like to discuss commissioning an original diptych for my space.', 'Кристина, здравствуйте! Хочу обсудить заказ авторского диптиха для моего интерьера.');
     if (kind === 'favorites') message = t('Hi Kristina! I’ve saved these diptychs and would like to know more: ' + names + '.', 'Кристина, здравствуйте! Я сохранил(а) эти диптихи и хочу узнать о них подробнее: ' + names + '.');
     show(t('Contact Kristina', 'Связаться с Кристиной'),
-      (message ? '<p>' + t('Copy your message and paste it into Instagram Direct.', 'Скопируйте сообщение и вставьте его в Instagram Direct.') +
+      (message ? '<p>' + t('Copy your message and paste it into the chat you choose.', 'Скопируйте сообщение и вставьте его в выбранный чат.') +
         '</p><p class="message">' + escapeHtml(message) + '</p>' : '') + '<div class="panel-actions">' +
       (message ? markupButton(t('Copy message', 'Копировать сообщение'), 'copy-message') : '') +
       '<a class="button dark" href="' + direct + '" target="_blank" rel="noopener">Instagram Direct ' + asset('arrow-up-right') + '</a>' +
+      '<a class="button" href="' + telegram + '" target="_blank" rel="noopener">Telegram ' + asset('arrow-up-right') + '</a>' +
+      '<a class="button" href="' + viber + '">Viber ' + asset('arrow-up-right') + '</a>' +
       '<a class="button" href="' + instagram + '" target="_blank" rel="noopener">@art.kristas</a></div>', 'contact');
   }
   async function copy(text, button) {
@@ -264,19 +313,49 @@ function startGallery(works, unavailable = false) {
     if (!button) return;
     if (button.dataset.work !== undefined) openWork(Number(button.dataset.work));
     if (button.dataset.favorite !== undefined) toggleFavorite(Number(button.dataset.favorite));
-    if (button.dataset.room !== undefined) {
-      const media = button.closest('.card-media');
-      media.dataset.manualView = '';
-      setRoomView(media, !media.classList.contains('interior'));
-    }
+    const media = button.closest('.card-media');
+    if (!media) return;
+    const view = cardViews[Number(media.dataset.card)];
+    if (button.dataset.room !== undefined) showCardFrame(media, view.index === view.frames.length - 1 ? view.lastRoom : view.frames.length - 1);
+    if (button.dataset.step !== undefined) showCardFrame(media, view.index + Number(button.dataset.step));
   });
+
+  let activeCard;
+  function activateCard(media) {
+    activeCard?.classList.remove('card-active');
+    activeCard = media;
+    activeCard?.classList.add('card-active');
+  }
+  function enableSwipe(surface, move, activate = () => {}) {
+    let start;
+    surface.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'mouse') return;
+      activate();
+      if (!event.isPrimary || event.target.closest('button')) return;
+      start = {id: event.pointerId, x: event.clientX, y: event.clientY};
+    });
+    surface.addEventListener('pointerup', event => {
+      if (start?.id !== event.pointerId) return;
+      const dx = event.clientX - start.x;
+      const dy = event.clientY - start.y;
+      start = null;
+      if (Math.abs(dx) >= 38 && Math.abs(dx) > Math.abs(dy) * 1.25) move(dx < 0 ? 1 : -1);
+    });
+    surface.addEventListener('pointercancel', () => { start = null; });
+  }
   all('.card-media').forEach(media => {
     media.addEventListener('pointerenter', event => {
-      if (event.pointerType === 'mouse' && !media.hasAttribute('data-manual-view')) setRoomView(media, true);
+      if (event.pointerType === 'mouse') activateCard(media);
     });
     media.addEventListener('pointerleave', event => {
-      if (event.pointerType === 'mouse' && !media.hasAttribute('data-manual-view')) setRoomView(media, false);
+      if (event.pointerType === 'mouse' && activeCard === media) activateCard(null);
     });
+    const view = cardViews[Number(media.dataset.card)];
+    enableSwipe(media, step => showCardFrame(media, view.index + step), () => activateCard(media));
+  });
+  enableSwipe($('#slides'), changeSlide);
+  document.addEventListener('pointerdown', event => {
+    if (!event.target.closest('.card-media')) activateCard(null);
   });
   dialog.addEventListener('click', event => {
     const button = event.target.closest('button');
@@ -348,4 +427,17 @@ async function loadGallery() {
   }
   startGallery(entries);
 }
+
+async function loadBookletLink() {
+  const links = document.querySelectorAll('.booklet-desktop, .booklet-mobile');
+  if (location.protocol !== 'file:') {
+    try {
+      const response = await fetch('api/booklet/status', {cache: 'no-store', signal: AbortSignal.timeout(6000)});
+      if (!response.ok || !(await response.json()).available) return;
+      links.forEach(link => { link.href = 'api/booklet'; });
+    } catch { return; }
+  }
+  links.forEach(link => { link.hidden = false; });
+}
+loadBookletLink();
 loadGallery();
