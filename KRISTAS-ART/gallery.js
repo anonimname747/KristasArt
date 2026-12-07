@@ -1,0 +1,315 @@
+const $ = selector => document.querySelector(selector);
+const all = selector => [...document.querySelectorAll(selector)];
+const image = id => 'assets/' + id + '.jpg';
+const instagram = 'https://www.instagram.com/art.kristas/';
+const direct = 'https://ig.me/m/art.kristas';
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const read = (key, fallback) => {
+  try { return JSON.parse(localStorage.getItem('kristas-' + key)) ?? fallback; }
+  catch { return fallback; }
+};
+const save = (key, value) => {
+  try { localStorage.setItem('kristas-' + key, JSON.stringify(value)); } catch {}
+};
+let language = read('language', 'en') === 'ru' ? 'ru' : 'en';
+let favoriteIds = new Set(read('favorites', []));
+const t = (en, ru) => language === 'ru' ? ru : en;
+const asset = name => '<img class="ui-icon" src="assets/' + name + '.svg" alt="" aria-hidden="true">';
+const label = (selector, en, ru) => $(selector).setAttribute('aria-label', t(en, ru));
+const dialog = $('#panel');
+let opener;
+let mode = '';
+const slug = name => name.toLowerCase().replaceAll(' ', '-');
+const workLink = index => new URL('#work-' + slug(works[index].name), location.href).href;
+const announce = message => { $('#status').textContent = message; };
+const markupButton = (text, action, className = 'button') =>
+  '<button class="' + className + '" type="button" data-action="' + action + '">' + text + '</button>';
+
+let current = 0;
+let paused = reduced.matches;
+let timer;
+let slideRequest = 0;
+const slideImages = new Map([[0, $('.slides img')]]);
+function slideControls() {
+  label('#prev', 'Previous slide', 'Предыдущий слайд');
+  label('#next', 'Next slide', 'Следующий слайд');
+  label('#pause', ...(paused ? ['Play slideshow', 'Запустить слайд-шоу'] : ['Pause slideshow', 'Приостановить слайд-шоу']));
+  $('#pause').title = $('#pause').getAttribute('aria-label');
+  $('#pause').innerHTML = asset(paused ? 'play' : 'pause');
+}
+function schedule() {
+  clearTimeout(timer);
+  if (!paused && !document.hidden) timer = setTimeout(() => changeSlide(1), 7600);
+}
+async function changeSlide(step) {
+  current = (current + step + works.length) % works.length;
+  const requested = current;
+  const generation = ++slideRequest;
+  schedule();
+  const work = works[requested];
+  const room = work.rooms[0];
+  let next = slideImages.get(requested);
+  if (!next) {
+    next = new Image();
+    next.alt = room[0] + ' — ' + work.name;
+    next.src = image(room[3]);
+    slideImages.set(requested, next);
+  }
+  try { await next.decode(); } catch { return; }
+  if (generation !== slideRequest) return;
+  const stage = $('#slides');
+  const previous = stage.querySelector('.shown');
+  if (next !== previous) {
+    stage.querySelectorAll('img:not(.shown)').forEach(element => element.remove());
+    stage.append(next);
+    next.classList.remove('shown');
+    next.getBoundingClientRect();
+    previous?.classList.remove('shown');
+    previous?.setAttribute('aria-hidden', 'true');
+    next.removeAttribute('aria-hidden');
+    next.classList.add('shown');
+  }
+  $('#slide-title').textContent = work.name;
+  $('#slide-room').textContent = room[0];
+  $('#position').textContent = String(requested + 1).padStart(2, '0') + ' / 07';
+}
+$('#prev').onclick = () => changeSlide(-1);
+$('#next').onclick = () => changeSlide(1);
+$('#pause').onclick = () => { paused = !paused; slideControls(); schedule(); };
+document.addEventListener('visibilitychange', schedule);
+reduced.addEventListener('change', () => { if (reduced.matches) paused = true; slideControls(); schedule(); });
+
+const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+$('#grid').innerHTML = works.map((work, index) => {
+  const room = work.rooms[0];
+  return '<article class="card"><div class="card-media"><img class="art" loading="lazy" src="' + image(work.image) + '" alt="' + work.name +
+    '"><img class="room" aria-hidden="true" loading="lazy" src="' + image(room[3]) + '" alt=""><div class="card-actions">' +
+    '<button class="icon-button room-button" type="button" data-room="' + index + '" aria-pressed="false">' + asset('armchair') + '</button>' +
+    '<button class="icon-button heart" type="button" data-favorite="' + index + '">' + asset('heart') + '</button></div></div>' +
+    '<div class="card-meta"><div class="label diptych-label"></div><h3><button class="card-title" type="button" data-work="' + index + '">' +
+    work.name + ' ' + asset('arrow-up-right') + '</button></h3><p class="card-intro"></p></div></article>';
+}).join('');
+function updateFavorites() {
+  all('.heart').forEach(button => {
+    const index = Number(button.dataset.favorite);
+    const saved = favoriteIds.has(index);
+    const name = works[index].name;
+    const caption = saved ? t('Remove from favorites', 'Убрать из избранного') : t('Save to favorites', 'Добавить в избранное');
+    button.setAttribute('aria-pressed', String(saved));
+    button.setAttribute('aria-label', caption + ' · ' + name);
+    button.title = caption;
+  });
+  $('#count').textContent = favoriteIds.size;
+  $('#count').hidden = favoriteIds.size === 0;
+  label('#favorites', 'Favorites (' + favoriteIds.size + ')', 'Избранное (' + favoriteIds.size + ')');
+}
+function setRoomView(media, showInterior) {
+  media.classList.toggle('interior', showInterior);
+  const button = media.querySelector('.room-button');
+  const caption = showInterior
+    ? t('Show artwork on its own', 'Показать картину отдельно')
+    : t('Show artwork in the room', 'Показать картину в интерьере');
+  button.setAttribute('aria-pressed', String(showInterior));
+  button.setAttribute('aria-label', caption);
+  button.title = caption;
+}
+function toggleFavorite(index) {
+  const saved = favoriteIds.has(index);
+  if (saved) favoriteIds.delete(index); else favoriteIds.add(index);
+  save('favorites', [...favoriteIds]);
+  updateFavorites();
+  announce((saved ? t('Removed: ', 'Удалено: ') : t('Saved: ', 'Добавлено: ')) + works[index].name);
+}
+function translate() {
+  document.documentElement.lang = language;
+  all('[data-en]').forEach(element => { element.textContent = element.dataset[language]; });
+  all('[data-lang]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.lang === language)));
+  all('.card').forEach((card, index) => {
+    const work = works[index];
+    card.querySelector('.diptych-label').textContent = t('Diptych ', 'Диптих ') + numerals[index];
+    card.querySelector('.card-intro').textContent = t(...work.intro);
+    const media = card.querySelector('.card-media');
+    setRoomView(media, media.classList.contains('interior'));
+  });
+  document.title = 'KRISTAS ART — ' + $('#hero-title').textContent;
+  $('meta[name=description]').content = t('Seven original diptychs by Kristina Sulima. Explore the collection and commission an original painting.', 'Семь авторских диптихов Кристины Сулимы. Коллекция и картины на заказ.');
+  label('#nav', 'Main navigation', 'Основная навигация');
+  label('#menu', 'Menu', 'Меню');
+  label('#close', 'Close', 'Закрыть');
+  updateFavorites();
+  slideControls();
+}
+all('[data-lang]').forEach(button => { button.onclick = () => { language = button.dataset.lang; save('language', language); translate(); }; });
+all('[data-icon]').forEach(element => { element.innerHTML = asset(element.dataset.icon); });
+translate();
+schedule();
+function toggleMenu(open) {
+  $('#nav').classList.toggle('open', open);
+  $('#menu').setAttribute('aria-expanded', String(open));
+}
+$('#menu').onclick = () => toggleMenu(!$('#nav').classList.contains('open'));
+all('#nav a').forEach(a => { a.onclick = () => toggleMenu(false); });
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && $('#nav').classList.contains('open')) { toggleMenu(false); $('#menu').focus(); }
+});
+
+const header = $('.header');
+let lastScrollY = Math.max(0, window.scrollY);
+let scrollTravel = 0;
+window.addEventListener('scroll', () => {
+  const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+  const scrollY = Math.max(0, Math.min(window.scrollY, maxScroll));
+  const delta = scrollY - lastScrollY;
+  lastScrollY = scrollY;
+
+  if (scrollY <= header.offsetHeight || $('#nav').classList.contains('open') || header.matches(':has(:focus-visible)')) {
+    header.classList.remove('header-hidden');
+    scrollTravel = 0;
+    return;
+  }
+  if (!delta) return;
+  scrollTravel = Math.sign(delta) === Math.sign(scrollTravel) ? scrollTravel + delta : delta;
+  if (scrollTravel >= 14) header.classList.add('header-hidden');
+  if (scrollTravel <= -8) header.classList.remove('header-hidden');
+}, {passive: true});
+header.addEventListener('focusin', () => {
+  if (!header.matches(':has(:focus-visible)')) return;
+  header.classList.remove('header-hidden');
+  scrollTravel = 0;
+});
+
+function show(title, content, nextMode) {
+  mode = nextMode;
+  $('#panel-title').textContent = title;
+  $('#panel-content').innerHTML = content;
+  if (!dialog.open) { opener = document.activeElement; dialog.showModal(); }
+  dialog.scrollTop = 0;
+  $('#close').focus();
+}
+function renderFavorites() {
+  const items = [...favoriteIds].map(index =>
+    '<div class="favorite-row"><button type="button" class="card-title" data-work="' + index + '">' + works[index].name + '</button>' +
+    '<button type="button" class="icon-button" data-remove="' + index + '" aria-label="' + t('Remove', 'Убрать') + ' · ' + works[index].name + '">' + asset('x') + '</button></div>').join('');
+  show(t('Favorites', 'Избранное'), items
+    ? items + '<div class="panel-actions">' + markupButton(t('Ask about these works', 'Спросить об этих работах'), 'ask-favorites', 'button dark') + '</div>'
+    : '<p>' + t('Save a diptych using the heart in the collection.', 'Нажмите на сердце рядом с работой, чтобы сохранить её.') + '</p>', 'favorites');
+}
+function openWork(index) {
+  const work = works[index];
+  const rooms = work.rooms.map(([name, en, ru, id]) =>
+    '<figure><button class="panel-art" type="button" data-view="' + id + '" data-index="' + index + '" aria-label="' +
+    t('Enlarge ', 'Увеличить ') + name + '"><img src="' + image(id) + '" alt="' + name + '" loading="lazy"></button>' +
+    '<figcaption><strong>' + name + '</strong>' + t(en, ru) + '</figcaption></figure>').join('');
+  show(work.name, '<div class="panel-description"><button class="panel-art" type="button" data-view="' + work.image + '" data-index="' + index +
+    '" aria-label="' + t('Enlarge artwork', 'Увеличить работу') + '"><img src="' + image(work.image) + '" alt="' + work.name + '"></button><div><p>' + t(...work.intro) +
+    '</p><p>' + t(...work.description) + '</p><div class="panel-actions">' +
+    markupButton(t('Ask about the original', 'Спросить об оригинале'), 'original-' + index, 'button dark') +
+    markupButton(t('Commission in this style', 'Заказать в этом стиле'), 'commission-' + index) +
+    markupButton(t('Copy link', 'Копировать ссылку'), 'link-' + index) +
+    '</div></div></div><div class="room-grid">' + rooms + '</div><p class="fine-print">' +
+    t('Room visualizations are illustrative.', 'Интерьеры показаны для иллюстрации.') + '</p>', 'work');
+}
+function contact(kind, indices = []) {
+  const names = indices.map(index => works[index].name).join(', ');
+  let message = '';
+  if (kind === 'original') message = t('Hi Kristina! I’m interested in the original diptych ' + names + '. Is it available?', 'Кристина, здравствуйте! Меня интересует оригинал диптиха ' + names + '. Он доступен?');
+  if (kind === 'commission') message = names
+    ? t('Hi Kristina! I’d like to commission a painting inspired by ' + names + '.', 'Кристина, здравствуйте! Хочу заказать картину в стилистике ' + names + '.')
+    : t('Hi Kristina! I’d like to discuss commissioning an original diptych for my space.', 'Кристина, здравствуйте! Хочу обсудить заказ авторского диптиха для моего интерьера.');
+  if (kind === 'favorites') message = t('Hi Kristina! I’ve saved these diptychs and would like to know more: ' + names + '.', 'Кристина, здравствуйте! Я сохранил(а) эти диптихи и хочу узнать о них подробнее: ' + names + '.');
+  show(t('Contact Kristina', 'Связаться с Кристиной'),
+    (message ? '<p>' + t('Copy your message and paste it into Instagram Direct.', 'Скопируйте сообщение и вставьте его в Instagram Direct.') +
+      '</p><p class="message">' + message + '</p>' : '') + '<div class="panel-actions">' +
+    (message ? markupButton(t('Copy message', 'Копировать сообщение'), 'copy-message') : '') +
+    '<a class="button dark" href="' + direct + '" target="_blank" rel="noopener">Instagram Direct ' + asset('arrow-up-right') + '</a>' +
+    '<a class="button" href="' + instagram + '" target="_blank" rel="noopener">@art.kristas</a></div>', 'contact');
+}
+async function copy(text, button) {
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.setAttribute('aria-label', t('Copy this text', 'Скопируйте этот текст'));
+    $('#panel-content').append(field);
+    field.focus();
+    field.select();
+    if (!document.execCommand('copy')) return;
+    field.remove();
+    button.focus();
+  }
+  button.textContent = t('Copied', 'Скопировано');
+  announce(button.textContent);
+}
+$('#favorites').onclick = renderFavorites;
+$('#commission-button').onclick = () => contact('commission');
+$('#contact-button').onclick = () => contact('contact');
+$('#close').onclick = () => dialog.close();
+dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+dialog.addEventListener('close', () => {
+  mode = '';
+  if (location.hash.startsWith('#work-')) history.replaceState(null, '', '#collection');
+  opener?.focus({preventScroll:true});
+});
+$('#grid').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.dataset.work !== undefined) openWork(Number(button.dataset.work));
+  if (button.dataset.favorite !== undefined) toggleFavorite(Number(button.dataset.favorite));
+  if (button.dataset.room !== undefined) {
+    const media = button.closest('.card-media');
+    media.dataset.manualView = '';
+    setRoomView(media, !media.classList.contains('interior'));
+  }
+});
+all('.card-media').forEach(media => {
+  media.addEventListener('pointerenter', event => {
+    if (event.pointerType === 'mouse' && !media.hasAttribute('data-manual-view')) setRoomView(media, true);
+  });
+  media.addEventListener('pointerleave', event => {
+    if (event.pointerType === 'mouse' && !media.hasAttribute('data-manual-view')) setRoomView(media, false);
+  });
+});
+dialog.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  const { work, remove, view, index, action } = button.dataset;
+  if (work !== undefined) openWork(Number(work));
+  if (remove !== undefined) { toggleFavorite(Number(remove)); renderFavorites(); }
+  if (view !== undefined) {
+    const caption = button.querySelector('img').alt;
+    show(caption, '<div class="image-view"><img src="' + image(view) + '" alt="' + caption + '"></div><div class="panel-actions">' +
+      markupButton(t('Zoom', 'Приблизить'), 'zoom') + markupButton(t('Back to artwork', 'К работе'), 'back-' + index) + '</div>', 'image');
+  }
+  if (!action) return;
+  const [type, value] = action.split('-');
+  if (type === 'commission' || type === 'original') contact(type, [Number(value)]);
+  if (type === 'back') openWork(Number(value));
+  if (type === 'link') copy(workLink(Number(value)), button);
+  if (action === 'ask-favorites') contact('favorites', [...favoriteIds]);
+  if (action === 'copy-message' && mode === 'contact') copy($('.message').textContent, button);
+  if (action === 'zoom') {
+    const active = $('.image-view').classList.toggle('zoom');
+    button.textContent = active ? t('Reset zoom', 'Вернуть масштаб') : t('Zoom', 'Приблизить');
+  }
+});
+function readWorkLink() {
+  const index = works.findIndex(work => location.hash === '#work-' + slug(work.name));
+  if (index >= 0) openWork(index);
+}
+window.addEventListener('hashchange', readWorkLink);
+readWorkLink();
+if (!reduced.matches && 'IntersectionObserver' in window) {
+  const observer = new IntersectionObserver(entries => {
+    entries.filter(entry => entry.isIntersecting).forEach(entry => {
+      entry.target.classList.add('reveal');
+      observer.unobserve(entry.target);
+    });
+  }, {threshold:.12});
+  all('.card, .diptych, .commission-inner, .artist').forEach(element => observer.observe(element));
+}
+if ('IntersectionObserver' in window) {
+  const heroVisibility = new IntersectionObserver(([entry]) => {
+    document.body.classList.toggle('hero-visible', entry.isIntersecting);
+  });
+  heroVisibility.observe($('.hero'));
+}
