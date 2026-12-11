@@ -7,9 +7,9 @@
 <meta name="description" content="Original diptychs by Kristina Sulima. Explore the collection and commission an original painting.">
 <title>KRISTAS ART — Art for Living Spaces</title>
 <link rel="preload" href="assets/manrope.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=ios-insets">
+<link rel="stylesheet" href="style.css?v=catalog-focus">
 <script defer src="collection.js"></script>
-<script defer src="gallery.js"></script>
+<script defer src="gallery.js?v=catalog-focus"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main" data-en="Skip to content" data-ru="К содержанию">Skip to content</a>
@@ -64,9 +64,13 @@
 </section>
 <section id="collection" class="shell collection">
 <div class="section-head"><div><p class="label" data-en="The collection" data-ru="Коллекция"></p>
-<h2 data-en="Art for Living Spaces" data-ru="Искусство для жилых пространств"></h2></div>
+<h2 id="collection-title" tabindex="-1" data-en="Art for Living Spaces" data-ru="Искусство для жилых пространств"></h2></div>
 <p data-en="Explore the original works and see them in an interior." data-ru="Посмотрите картины отдельно и в интерьере."></p></div>
-<p id="catalog-status" role="status"></p>
+<div class="catalog-feedback">
+  <p id="catalog-status" role="status" tabindex="-1"><span class="catalog-spinner" aria-hidden="true"></span><span id="catalog-message">Loading the collection…</span></p>
+  <button class="button" id="catalog-retry" type="button" data-en="Try again" data-ru="Попробовать снова" hidden>Try again</button>
+</div>
+<p id="catalog-swipe-hint" data-en="Swipe a photo to see more views." data-ru="Смахните фото, чтобы посмотреть другие кадры." hidden>Swipe a photo to see more views.</p>
 <div class="grid" id="grid"></div>
 </section>
 <section class="commission" id="commission">
@@ -91,7 +95,15 @@
 <a class="text-link" id="contact-viber" href="viber://chat?number=%2B380976074300">Viber <span data-icon="arrow-up-right"></span></a>
 </div></div></footer>
 <button class="floating" type="button" id="contact-button"><span data-icon="message-circle"></span><span data-en="Contact" data-ru="Связаться"></span></button>
-<dialog id="panel" aria-labelledby="panel-title"><div class="panel-scroll-indicator" aria-hidden="true" hidden><span></span></div><div class="panel-top"><h2 id="panel-title"></h2><button class="icon-button" id="close" type="button"><span data-icon="x"></span></button></div><div id="panel-content"></div></dialog>
+<dialog id="panel" aria-labelledby="panel-title">
+  <div class="panel-scroll-indicator" aria-hidden="true" hidden><span></span></div>
+  <div class="panel-top">
+    <h2 id="panel-title"></h2>
+    <button class="icon-button" id="close" type="button"><span data-icon="x"></span></button>
+    <button class="panel-back" id="panel-back" type="button" hidden><span data-icon="arrow-left"></span><span data-en="Back to artwork" data-ru="Назад к картине">Back to artwork</span></button>
+  </div>
+  <div id="panel-content"></div>
+</dialog>
 <div id="status" role="status" class="sr-only"></div>
 </body>
 </html>
